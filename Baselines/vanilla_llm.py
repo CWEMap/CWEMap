@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-Baseline: Vanilla LLM (Few-Shot) CWE Path Prediction for CWEMap.
+Baseline: Vanilla LLM (Zero-Shot) CWE Path Prediction for CWEMap.
 export DEEPSEEK_API_KEY="your-api-key-here"
-
 """
 
 from __future__ import annotations
