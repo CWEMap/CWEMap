@@ -2,7 +2,7 @@
 
 > **Fine-Grained CWE Classification of Security Patches through Cross-Patch Evidence Matching**  
 
-![CWEMap Approach Overview](https://github.com/CWEMap/CWEMap/blob/d5f697b026bbc702f28bb528c013e9ed04648087/CWEMap.png?raw=true)
+![CWEMap Overview](./CWEMap_Overview.png)
 
 This package provides the implementation and scripts for reproducing CWEMap experiments, including the full pipeline, cross-backbone evaluation, and separate component ablations.
 
