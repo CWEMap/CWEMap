@@ -1,0 +1,11 @@
+{
+  "schema": "cwemap-taxonomy-provenance-v1",
+  "taxonomy_file": null,
+  "taxonomy_sha256": null,
+  "source": "REQUIRED: record official MITRE CWE export or supplied JSON source",
+  "release_or_version": null,
+  "retrieved_at_utc": null,
+  "license_or_terms": null,
+  "preprocessing": "V4.6.1 parses CWE-ID and Related Weaknesses ChildOf relationships for CSV input; training-supported Option B augmentation is recorded separately in run artifacts.",
+  "note": "Fill these fields for each experiment. Do not treat this template as evidence that a taxonomy file was supplied."
+}

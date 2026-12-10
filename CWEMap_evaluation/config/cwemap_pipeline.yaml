@@ -1,0 +1,61 @@
+# CWEMap v0.5.1 strict reproducible full-pipeline profile.
+# Component ablations are executed separately by cwemap_component_ablation.py.
+profile: cwemap_pipeline_v1_strict
+version: 0.5.1
+seed: 42
+# TreeVul commit counts from the paper Table 2.
+train_size: 5233
+val_size: 654
+test_size: 654
+# For PrimeVul, override sizes to 5574 / 699 / 695 vulnerable CWE-labeled commits.
+top_k: 16
+beam_initial: 5
+pvr_mode: weighted_three_signal
+pvr_weights_initial: [0.50, 0.30, 0.20, 0.05, 0.05]
+pvr_signals:
+  semantic: frozen_code_encoder_cosine
+  repair_transition: token_level_tfidf_ngrams_over_removed_added_diff_hunks
+  code_structure: lexical_program_graph_api_security_control_features
+  completeness: [vulnerable_code, patched_code, patch_changes, localized_method_context]
+  redundancy: maximum_training_corpus_repair_transition_similarity
+pvr_validation_selection:
+  primary: exact_reference_path_recall_at_k
+  tie_breaker: mean_reciprocal_rank
+relation_threshold: 0.65
+search_budget: 3000
+core_depth: 1
+htr_weights_initial: [0.60, 0.20, 0.20] # S_NERP, Cov, Align
+htr_validation_grid:
+  weights:
+    - [0.40, 0.30, 0.30]
+    - [0.50, 0.25, 0.25]
+    - [0.60, 0.20, 0.20]
+    - [0.70, 0.15, 0.15]
+  beam_widths: [3, 5, 7]
+  objective: 0.40*depth3_macro_f1 + 0.30*depth3_weighted_f1 + 0.20*path_exact_accuracy + 0.10*PF
+confidence:
+  signals:
+    - normalized_selected_htr_score
+    - normalized_best_vs_second_candidate_margin
+    - three_phase_coverage_count_divided_by_three
+    - historical_path_agreement_at_evaluated_depth
+  weights: validation_selected
+  selection_objective: minimum_brier_score_against_exact_path_correctness
+  interpretation: uncalibrated_evidence_based_score_not_probability
+max_cwe_depth: 3
+taxonomy:
+  source: frozen_official_mitre_cwe_view_1000_csv
+  training_path_augmentation: false
+  validation_test_labels_used_to_construct_taxonomy: false
+splits:
+  project_disjoint: mandatory
+  validation_test_commit_sha_excluded_from_training_retrieval: mandatory
+  cross_split_commit_sha_overlap: fail
+cache_only: true
+model_matrix:
+  - provider: deepseek
+    model: deepseek-v4-flash
+  - provider: openai
+    model: gpt-4o-mini
+  - provider: gemini
+    model: gemini-2.5-flash
