@@ -1,184 +1,215 @@
-# 🛠️ CWEMap Replication Package 
+# 🛠️ CWEMap Replication Package
 
-
-> **CWEMap: Graph-Guided Reasoning for Fine-Grained CWE Classification of Security Patches**
+> **Fine-Grained CWE Classification of Security Patches through Cross-Patch Evidence Matching**  
 
 ![CWEMap Approach Overview](https://github.com/CWEMap/CWEMap/blob/d5f697b026bbc702f28bb528c013e9ed04648087/CWEMap.png?raw=true)
 
-The replication package supports the experiments reported in the manuscript, including dataset preprocessing, execution scripts, cross-backbone generalizability evaluation, and efficiency analysis.
+This package provides the implementation and scripts for reproducing CWEMap experiments, including the full pipeline, cross-backbone evaluation, and separate component ablations.
 
-## 🧭 1. Framework Overview
+## 1. Framework Overview
 
-CWEMap follows a four-stage graph-guided workflow for fine-grained commit-level CWE classification: it retrieves relevant historical cases, constructs phase-aware patch graphs, aligns structurally compatible evidence, and decodes a valid CWE path over the frozen CWE taxonomy graph.
-
+CWEMap predicts the CWE path addressed by an identified security-fixing commit. It uses historical patches as evidence and follows four main stages, followed by confidence estimation:
 
 ```text
-🎯 [Target Vulnerability-Fixing Commit]
-        │ 
-        ▼
+🎯 Target security-fixing commit
+             │
+             ▼
 🔎 1. Patch-Aware Vulnerability Retrieval (PVR)
-   └── Retrieves top-k patch-relevant historical vulnerability cases
-       from a leakage-free training corpus
-        │
-        ▼
+   Retrieve top-k relevant historical patches from the training set.
+             │
+             ▼
 🧱 2. Phase-Aware Patch Graph Construction (PGC)
-   └── Extracts security triples and materializes phase-aware graphs
-       using T_before, T_delta, and T_after
-        │
-        ▼
-🔗 3. Agent-Based Evidence Alignment (AEA)
-   └── Verifies structurally compatible historical cases through
-       constrained subgraph matching and resonance evidence scoring
-        │
-        ▼
-🌳 4. Agent-Based Hierarchical Reasoning (AHR)
-   └── Performs top-down CWE path prediction over the frozen
-       CWE taxonomy graph G_CWE with confidence-guided refinement
-        │
-        ▼
-🏁 [Predicted Terminal CWE Path]
+   Extract security triples from BEFORE, DELTA, and AFTER phases.
+             │
+             ▼
+🔗 3. Structural Evidence Alignment (SEA)
+   ├── TCPEA: phase-aware structural correspondence matching
+   └── NERP: node- and edge-level semantic evidence scoring
+             │
+             ▼
+🌳 4. Hierarchical Taxonomy Reasoner (HTR)
+   Predict a valid CWE path over the frozen CWE taxonomy.
+             │
+             ▼
+📊 Confidence estimation
+             │
+             ▼
+🏁 Predicted CWE path + supporting evidence
 ```
 
+## 2. Datasets
 
-## 📊 Datasets
+CWEMap is evaluated on two public vulnerability benchmarks: **TreeVul** and **PrimeVul**.
 
-We evaluate **CWEMap** on two public vulnerability benchmarks: **TREEVUL** and **PRIMEVUL**.
+**Dataset download:** [Google Drive](https://drive.google.com/drive/folders/1ZNNrLlSb7GIvuvNFKMNDHEvGxci6WppK?usp=sharing)
 
-The dataset and preprocessing scripts are available in [`Dataset_Preprocessing/`](./Dataset_Preprocessing).
-
-**TREEVUL** contains real-world security patches annotated with hierarchical CWE paths, making it suitable for evaluating fine-grained commit-level vulnerability type classification.
-
-**PRIMEVUL** is a large-scale vulnerability benchmark collected from multiple open-source ecosystems. It covers 140 Common Weakness Enumeration (CWE) classes among vulnerability-labeled training instances; in CWEMap, CWE-path evaluation is conducted only on vulnerability-labeled samples with valid CWE annotations.
-
-The datasets are publicly available through Google Drive below.
-
-Download Dataset: [Click here to access the dataset](https://drive.google.com/drive/folders/1ZNNrLlSb7GIvuvNFKMNDHEvGxci6WppK?usp=sharing)
-
-## 📂 Datasets Structure
+The full CWEMap pipeline expects preprocessed, JSON files with these exact names:
 
 ```text
 Datasets/
-├── dataset/
-│   ├── treevul/
-│   │   ├── train_set.json
-│   │   ├── validation_set.json
-│   │   └── test_set.json
-│   │
-│   └── primevul/
-│       ├── primevul_train.jsonl
-│       ├── primevul_valid.jsonl
-│       └── primevul_test.jsonl
+├── treevul/
+│   ├── train_set.json
+│   ├── validation_set.json
+│   └── test_set.json
+└── primevul/
+    ├── train_set.json
+    ├── validation_set.json
+    └── test_set.json
 ```
 
-## 🚀 Prerequisites & Environment Setup
 
-It is recommended to use a virtual environment to manage dependencies and ensure reproducibility.
+## 3. Repository Structure
 
-### System Requirements
+```text
+CWEMap_Reproducible/
+├── cwemap_approach.py              
+├── cwemap_pipeline.py              
+├── cwemap_component_ablation.py  
+├── reproducibility.py
+├── config/                      
+├── scripts/                        
+├── taxonomy/                     
+├── tools/                         
+├── tests/                         
+├── docs/                       
+├── results/                       
+├── requirements.txt
+└── environment.yml
+```
 
-- **Operating System:** Ubuntu 22.04 LTS
-- **Python:** >= 3.9
-- **Perl:** >= 5.12
-- **Java:** 1.8
+## 4. Environment Setup
 
-### Create Virtual Environment
+**Recommended environment:** Ubuntu 22.04 LTS, Python 3.12, and at least 16 GB RAM. An NVIDIA GPU (RTX 3090 or equivalent) is recommended for faster encoder inference; CPU execution may also be possible.
 
-Using `venv`:
+Create and activate the Conda environment:
 
 ```bash
-python3 -m venv cwemap_env
-source cwemap_env/bin/activate
+conda env create -f environment.yml
+conda activate cwemap-reproducible
 ```
 
-CWEMap follows phase evaluation pipeline. Each phase takes the output of the previous phase as input and produces structured evidence for the next stage.
-
-## 🔄 Detailed Workflow of CWEMap
-
-📜 **Phase 1: Patch-Aware Vulnerability Retrieval (PVR):**
-
-- `PatchAwareVulnerabilityRetriever` retrieves top-k historical vulnerability cases from the training-only corpus.
-- The `E_top-k`, the top-k retrieved historical cases, are passed to `PhaseAwarePatchGraphConstructor`.
-
-📜 **Phase 2: Phase-Aware Patch Graph Construction (PGC):**
-
-- `PhaseAwarePatchGraphConstructor` transforms the target patch and retrieved cases into phase-aware security triples (`T_before`, `T∆`, and `T_after`).
-- `PatchGraphBuilder` materializes these triples into `G_input` for the target patch and `K_Gexamples` for retrieved cases.
-- The graph workspace `{G_input, K_Gexamples, G_CWE}` is passed to `EvidenceAlignmentAgent`.
-
-📜 **Phase 3: Agent-Based Evidence Alignment (AEA):**
-
-- `EvidenceAlignmentAgent` verifies whether retrieved reference graphs are structurally compatible with the target patch graph.
-- It performs subgraph isomorphism matching using relation and phase compatibility checks.
-- `ResonanceEvidenceScoring` ranks the matched subgraphs using Hierarchical Node-Edge Resonance Proximity.
-- The aligned evidence package `Z` is passed to `HierarchicalReasoningAgent`.
-
-📜 **Phase 4: Agent-Based Hierarchical Reasoning (AHR):**
-
-- `HierarchicalReasoningAgent` decodes the CWE path over the frozen taxonomy graph `G_CWE`.
-- The final high-confidence predicted CWE path $\hat{P}$ is saved for evaluation using Weighted F1, Macro F1, MCC, and Path Fraction.
-
-
-
-## Phase-Aware Security Triple Extraction Prompt
-
-**Role:**  
-You are an expert software security analyst and code-understanding engine.
-
-**Task:**  
-Analyze the provided code diff/commit to extract directed knowledge triples describing the underlying security vulnerability and its corresponding repair transformation.
-
-To prevent semantic shortcut learning and token-level noise, the extraction must be strictly mapped to a rigid three-phase temporal schema:
-
-- `T_before`: vulnerable state before the repair
-- `T_delta`: security-relevant repair transformation
-- `T_after`: corrected or safer state after the repair
-
-The extraction should not rely on generic API-call relationships. Instead, each predicate/relation must represent an abstract security-critical invariant.
-
-**Output Format:**  
-Output each extracted triple on a new line, grouped strictly under the corresponding temporal phase comments:
-
-```text
-# T_before
-(Head, Relation, Tail)
-
-# T_delta
-(Head, Relation, Tail)
-
-# T_after
-(Head, Relation, Tail)
-```
-
-Each line inside a phase must be formatted exactly as a three-variable graph tuple:
-
-```text
-(Head, Relation, Tail)
-```
-
-Do not output conversational prose, explanations, markdown wrappers, or any additional text outside the triples.
-
-
-## ⚙️ Dependencies
-
-Install the required dependencies using pip:
+Alternatively, install dependencies with pip:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## 🔑 LLM API Keys
-
-Set the required API key according to the selected backbone:
+Compile the main programs and run:
 
 ```bash
-export DEEPSEEK_API_KEY="your-api-key-here"
-export OPENAI_API_KEY="your-api-key-here"
-export GEMINI_API_KEY="your-api-key-here"
+python -m py_compile \
+    cwemap_approach.py \
+    cwemap_pipeline.py \
+    cwemap_component_ablation.py
+
+python -m unittest discover -s tests -v
 ```
-## 🖥️ Hardware Requirements
 
-A GPU is recommended for faster retrieval, graph construction, and LLM-assisted reasoning.
+## 5. Required Inputs
 
-- **Recommended GPU:** NVIDIA GeForce RTX 3090
-- **Minimum RAM:** 16 GB
-- **Recommended OS:** Ubuntu 22.04 LTS
+Prepare the following local resources before running experiments:
+
+1. The processed TreeVul or PrimeVul split directory.
+2. The frozen MITRE CWE View-1000 taxonomy CSV.
+3. A local, pinned CodeBERT model/tokenizer directory.
+4. The model-specific PGC triple-extraction cache, or an API key if missing annotations will be generated live.
+
+The CWEMap pipeline uses the supplied frozen taxonomy without silently augmenting it from training labels. Keep the dataset splits, taxonomy, encoder, and caches fixed across comparable experiments.
+
+## 6. Run the Full CWEMap Pipeline
+
+Set the paths and model configuration:
+
+```bash
+export DATA_DIR="/path/to/Datasets/treevul"
+export TAXONOMY_CSV="/path/to/mitre_cwe_view_1000.csv"
+export ENCODER="/path/to/pinned_codebert_snapshot"
+export ANNOTATION_CACHE="/path/to/cwemap_triple_cache"
+
+export BACKEND="deepseek"
+export MODEL="deepseek-v4-flash"
+export OUT_DIR="./results/treevul_deepseek_full"
+export DEVICE="auto"
+export SEED=42
+
+bash scripts/run_cwemap_pipeline.sh
+```
+
+The default mode is **cache-only**. If required annotations are missing, the run stops instead of making API calls automatically. To allow live generation, export the API key for the selected provider and set `ALLOW_API=1`:
+
+```bash
+export DEEPSEEK_API_KEY="your-api-key"
+# Or use OPENAI_API_KEY / GEMINI_API_KEY for the selected provider.
+export ALLOW_API=1
+bash scripts/run_cwemap_pipeline.sh
+```
+
+Supported backends are `deepseek`, `openai`, and `gemini`. Use an exact model identifier available to your API account.
+
+## 7. Separate Component Ablation Experiments
+
+Run the full pipeline first. Then run the three ablations separately, using the datasets name, taxonomy, encoder, and split configuration:
+
+```bash
+export BASE_RUN_DIR="./results/treevul_deepseek_full"
+export DATA_DIR="/path/to/Datasets/treevul"
+export TAXONOMY_CSV="/path/to/mitre_cwe_view_1000.csv"
+export ENCODER="/path/to/pinned_codebert_snapshot"
+export ANNOTATION_CACHE="/path/to/cwemap_triple_cache"
+export OUT_DIR="./results/treevul_deepseek_ablation"
+
+bash scripts/run_component_ablation.sh
+```
+
+The ablations follow the defined component-removal settings:
+
+| Variant | Change |
+|---|---|
+| **W/O PVR** | Replace patch-aware retrieval with semantic-only retrieval. |
+| **W/O SEA** | Disable TCPEA and NERP; use PVR retrieval scores with historical CWE paths. |
+| **W/O HTR** | Replace hierarchical decoding with flat NERP-weighted CWE-path voting. |
+
+**PGC remains unchanged across all three variants.** The ablation runner checks that the base-run inputs and experiment fingerprints match.
+
+## 8. Cross-Backbone Evaluation
+
+The backbone runner executes the configured DeepSeek, OpenAI, and Gemini experiments in separate output directories:
+
+```bash
+export DATA_DIR="/path/to/Datasets/treevul"
+export TAXONOMY_CSV="/path/to/mitre_cwe_view_1000.csv"
+export ENCODER="/path/to/pinned_codebert_snapshot"
+export ANNOTATION_CACHE="/path/to/provider_model_triple_cache"
+export RUN_ROOT="./results/backbone_comparison"
+
+bash scripts/run_backbone_matrix.sh
+```
+
+Keep the prompt, input context, output schema, dataset splits, and all non-backbone settings when comparing LLMs. The default mode is cache-only; authorize live API generation explicitly when required.
+
+## 9. Phase-Aware Triple Extraction
+
+PGC extracts structured, directed security triples in three phases:
+
+- `BEFORE`: vulnerable state before the repair.
+- `DELTA`: security-relevant repair transformation.
+- `AFTER`: corrected or safer state supported by the code.
+
+Each triple contains `head`, `relation`, `tail`, node types, and an `observed` or `inferred` evidence label. Supported cross-phase edges are represented separately using `corr` (same program entity) or `dep` (dependency between distinct entities). The implementation uses a validated JSON schema.
+
+## 10. Evaluation and Outputs
+
+The evaluation reports:
+
+- Weighted F1
+- Macro F1
+- Matthews Correlation Coefficient (MCC)
+- Path Fraction (PF)
+
+Important full-pipeline outputs include `run_config.json`, `validation_metrics.json`, `test_metrics.json`, `test_predictions.json`, and `manifest.json`. The separate ablation run produces per-variant metrics and `ablation_summary.json`.
+
+## 11. Citation and Reproducibility Note
+
+Please cite the associated CWEMap paper using its final publication metadata.
+
+The package includes the implementation, scripts, configurations. Dataset files, the taxonomy export, CodeBERT checkpoint, complete triple caches, API credentials, and external baseline predictions must be obtained or generated separately.
