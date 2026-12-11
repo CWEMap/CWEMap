@@ -43,7 +43,7 @@ CWEMap is evaluated on two public vulnerability benchmarks: **TreeVul** and **Pr
 
 **Dataset download:** [Google Drive](https://drive.google.com/drive/folders/1ZNNrLlSb7GIvuvNFKMNDHEvGxci6WppK?usp=sharing)
 
-The full CWEMap pipeline expects preprocessed, JSON files with these exact names:
+The full CWEMap pipeline requires preprocessed, JSON files with these exact names:
 
 ```text
 Datasets/
@@ -105,17 +105,6 @@ python -m py_compile \
 python -m unittest discover -s tests -v
 ```
 
-## 5. Required Inputs
-
-Prepare the following local resources before running experiments:
-
-1. The processed TreeVul or PrimeVul split directory.
-2. The frozen MITRE CWE View-1000 taxonomy CSV.
-3. A local, pinned CodeBERT model/tokenizer directory.
-4. The model-specific PGC triple-extraction cache, or an API key if missing annotations will be generated live.
-
-The CWEMap pipeline uses the supplied frozen taxonomy without silently augmenting it from training labels. Keep the dataset splits, taxonomy, encoder, and caches fixed across comparable experiments.
-
 ## 6. Run the Full CWEMap Pipeline
 
 Set the paths and model configuration:
@@ -135,7 +124,7 @@ export SEED=42
 bash scripts/run_cwemap_pipeline.sh
 ```
 
-The default mode is **cache-only**. If required annotations are missing, the run stops instead of making API calls automatically. To allow live generation, export the API key for the selected provider and set `ALLOW_API=1`:
+To allow live generation, export the API key for the selected provider and set `ALLOW_API=1`:
 
 ```bash
 export DEEPSEEK_API_KEY="your-api-key"
@@ -144,7 +133,7 @@ export ALLOW_API=1
 bash scripts/run_cwemap_pipeline.sh
 ```
 
-Supported backends are `deepseek`, `openai`, and `gemini`. Use an exact model identifier available to your API account.
+Supported backends are `deepseek`, `openai`, and `gemini`. Use an exact model identifier available API.
 
 ## 7. Separate Component Ablation Experiments
 
@@ -169,7 +158,7 @@ The ablations follow the defined component-removal settings:
 | **W/O SEA** | Disable TCPEA and NERP; use PVR retrieval scores with historical CWE paths. |
 | **W/O HTR** | Replace hierarchical decoding with flat NERP-weighted CWE-path voting. |
 
-**PGC remains unchanged across all three variants.** The ablation runner checks that the base-run inputs and experiment fingerprints match.
+PGC remains unchanged across all three variants.
 
 ## 8. Cross-Backbone Evaluation
 
@@ -185,7 +174,6 @@ export RUN_ROOT="./results/backbone_comparison"
 bash scripts/run_backbone_matrix.sh
 ```
 
-Keep the prompt, input context, output schema, dataset splits, and all non-backbone settings when comparing LLMs. The default mode is cache-only; authorize live API generation explicitly when required.
 
 ## 9. Phase-Aware Triple Extraction
 
@@ -195,9 +183,9 @@ PGC extracts structured, directed security triples in three phases:
 - `DELTA`: security-relevant repair transformation.
 - `AFTER`: corrected or safer state supported by the code.
 
-Each triple contains `head`, `relation`, `tail`, node types, and an `observed` or `inferred` evidence label. Supported cross-phase edges are represented separately using `corr` (same program entity) or `dep` (dependency between distinct entities). The implementation uses a validated JSON schema.
+Each triple contains `head`, `relation`, `tail`, node types, and an `observed` or `inferred` evidence label.
 
-## 10. Evaluation and Outputs
+## 10. Evaluation Metrics
 
 The evaluation reports:
 
@@ -206,10 +194,5 @@ The evaluation reports:
 - Matthews Correlation Coefficient (MCC)
 - Path Fraction (PF)
 
-Important full-pipeline outputs include `run_config.json`, `validation_metrics.json`, `test_metrics.json`, `test_predictions.json`, and `manifest.json`. The separate ablation run produces per-variant metrics and `ablation_summary.json`.
 
-## 11. Citation and Reproducibility Note
-
-Please cite the associated CWEMap paper using its final publication metadata.
-
-The package includes the implementation, scripts, configurations. Dataset files, the taxonomy export, CodeBERT checkpoint, complete triple caches, API credentials, and external baseline predictions must be obtained or generated separately.
+The package includes the implementation, scripts, configurations. Dataset files, the taxonomy export, CodeBERT checkpoint, complete triple caches, model APIs.
