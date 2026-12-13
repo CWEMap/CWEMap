@@ -1,0 +1,20 @@
+# Legacy V4.6.1 production-engine profile. Not used by cwemap_pipeline.py.
+# For the manuscript-oriented strict pipeline, use config/cwemap_pipeline.yaml.
+seed: 42
+train_size: 5226
+val_size: 642
+test_size: 653
+stage: full
+backend: openai
+model: auto
+openai_model_priority: [o4-mini, gpt-5-mini]
+pvr_mode: rrf
+top_k: 16
+beam: 5
+role_policy: soft
+role_annotations: on
+anchor_policy: structural
+htr_preset: auto
+no_match_policy: abstain
+cache_only: true
+# For live annotation generation, explicitly set ALLOW_PAID_API=1 after reviewing the diagnostic.
