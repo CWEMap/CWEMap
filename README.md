@@ -37,13 +37,11 @@ CWEMap predicts the CWE path addressed by an identified security-fixing commit. 
 🏁 Predicted CWE path + supporting evidence
 ```
 
-## 2. Datasets
-
-CWEMap is evaluated on two public vulnerability benchmarks: **TreeVul** and **PrimeVul**.
+## 1. Datasets
 
 **Dataset download:** [Google Drive](https://drive.google.com/drive/folders/1ZNNrLlSb7GIvuvNFKMNDHEvGxci6WppK?usp=sharing)
 
-The full CWEMap pipeline requires preprocessed, JSON files with these exact names:
+Required inputs: prepared TreeVul or PrimeVul splits, the frozen MITRE CWE View-1000 CSV, and a pinned local CodeBERT snapshot.
 
 ```text
 Datasets/
@@ -57,142 +55,78 @@ Datasets/
     └── test_set.json
 ```
 
-
-## 3. Repository Structure
-
-```text
-CWEMap_Reproducible/
-├── cwemap_approach.py              
-├── cwemap_pipeline.py              
-├── cwemap_component_ablation.py  
-├── reproducibility.py
-├── config/                      
-├── scripts/                        
-├── taxonomy/                     
-├── tools/                         
-├── tests/                         
-├── docs/                       
-├── results/                       
-├── requirements.txt
-└── environment.yml
-```
-
-## 4. Environment Setup
-
-**Recommended environment:** Ubuntu 22.04 LTS, Python 3.12, and at least 16 GB RAM. An NVIDIA GPU (RTX 3090 or equivalent) is recommended for faster encoder inference; CPU execution may also be possible.
-
-Create and activate the Conda environment:
+## 2. Installation
 
 ```bash
-conda env create -f environment.yml
-conda activate cwemap-reproducible
+conda env create -f environment.yml  # If needed
+conda activate cwemap
+python -m pip install -r requirements.txt
+bash scripts/validate_package.sh
 ```
 
-Alternatively, install dependencies with pip:
+## 3. Full CWEMap pipeline
+
+From the package directory:
 
 ```bash
-pip install -r requirements.txt
-```
-
-Compile the main programs and run:
-
-```bash
-python -m py_compile \
-    cwemap_approach.py \
-    cwemap_pipeline.py \
-    cwemap_component_ablation.py
-
-python -m unittest discover -s tests -v
-```
-
-## 6. Run the Full CWEMap Pipeline
-
-Set the paths and model configuration:
-
-```bash
-export DATA_DIR="/path/to/Datasets/treevul"
+export DATASET=treevul  # treevul or primevul
+export DATA_DIR="/path/to/Datasets/${DATASET}"
 export TAXONOMY_CSV="/path/to/mitre_cwe_view_1000.csv"
 export ENCODER="/path/to/pinned_codebert_snapshot"
 export ANNOTATION_CACHE="/path/to/cwemap_triple_cache"
-
-export BACKEND="deepseek"
-export MODEL="deepseek-v4-flash"
-export OUT_DIR="./results/treevul_deepseek_full"
-export DEVICE="auto"
+export BACKEND=deepseek
+export MODEL=deepseek-v4-flash
+export OUT_DIR="./results/${DATASET}_${BACKEND}_full"
+export DEVICE=auto
 export SEED=42
-
-bash scripts/run_cwemap_pipeline.sh
-```
-
-To allow live generation, export the API key for the selected provider and set `ALLOW_API=1`:
-
-```bash
-export DEEPSEEK_API_KEY="your-api-key"
-# Or use OPENAI_API_KEY / GEMINI_API_KEY for the selected provider.
 export ALLOW_API=1
+```
+
+Set the API key for the selected backend before execution:
+
+| Backend | Model | API key |
+|---|---|---|
+| `deepseek` | `deepseek-v4-flash` | `DEEPSEEK_API_KEY` |
+| `openai` | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` |
+
+```bash
+bash scripts/run_preflight.sh
 bash scripts/run_cwemap_pipeline.sh
 ```
 
-Supported backends are `deepseek`, `openai`, and `gemini`. Use an exact model identifier available API.
+- Cache-only execution: `ALLOW_API=0` with matching annotations.
+- Subset experiments: set `TRAIN_SIZE`, `VAL_SIZE`, and `TEST_SIZE`.
+- Configuration: `config/cwemap_pipeline.yaml`.
+- Use a new, empty `OUT_DIR` for each run.
 
-## 7. Separate Component Ablation Experiments
+## 4. Component ablations
 
-Run the full pipeline first. Then run the three ablations separately, using the datasets name, taxonomy, encoder, and split configuration:
+After the full pipeline, retain the same dataset, taxonomy, encoder, cache, and provider settings.
 
 ```bash
-export BASE_RUN_DIR="./results/treevul_deepseek_full"
-export DATA_DIR="/path/to/Datasets/treevul"
-export TAXONOMY_CSV="/path/to/mitre_cwe_view_1000.csv"
-export ENCODER="/path/to/pinned_codebert_snapshot"
-export ANNOTATION_CACHE="/path/to/cwemap_triple_cache"
-export OUT_DIR="./results/treevul_deepseek_ablation"
-
+export BASE_RUN_DIR="./results/${DATASET}_${BACKEND}_full"
+export OUT_DIR="./results/${DATASET}_${BACKEND}_ablation"
 bash scripts/run_component_ablation.sh
 ```
 
-The ablations follow the defined component-removal settings:
+## 5. Cross-backbone evaluation
 
-| Variant | Change |
-|---|---|
-| **W/O PVR** | Replace patch-aware retrieval with semantic-only retrieval. |
-| **W/O SEA** | Disable TCPEA and NERP; use PVR retrieval scores with historical CWE paths. |
-| **W/O HTR** | Replace hierarchical decoding with flat NERP-weighted CWE-path voting. |
-
-PGC remains unchanged across all three variants.
-
-## 8. Cross-Backbone Evaluation
-
-The backbone runner executes the configured DeepSeek, OpenAI, and Gemini experiments in separate output directories:
+Retain the dataset and input paths. Configure all three provider keys for live generation.
 
 ```bash
-export DATA_DIR="/path/to/Datasets/treevul"
-export TAXONOMY_CSV="/path/to/mitre_cwe_view_1000.csv"
-export ENCODER="/path/to/pinned_codebert_snapshot"
-export ANNOTATION_CACHE="/path/to/provider_model_triple_cache"
-export RUN_ROOT="./results/backbone_comparison"
-
+export RUN_ROOT="./results/${DATASET}_backbone_comparison"
 bash scripts/run_backbone_matrix.sh
 ```
 
+## 6. Evaluation
 
-## 9. Phase-Aware Triple Extraction
+Use the generated `benchmark_manifest.json` for all baseline evaluations.
 
-PGC extracts structured, directed security triples in three phases:
-
-- `BEFORE`: vulnerable state before the repair.
-- `DELTA`: security-relevant repair transformation.
-- `AFTER`: corrected or safer state supported by the code.
-
-Each triple contains `head`, `relation`, `tail`, node types, and an `observed` or `inferred` evidence label.
-
-## 10. Evaluation Metrics
-
-The evaluation reports:
-
-- Weighted F1
-- Macro F1
-- Matthews Correlation Coefficient (MCC)
-- Path Fraction (PF)
-
-
-The package includes the implementation, scripts, configurations. Dataset files, the taxonomy export, CodeBERT checkpoint, complete triple caches, model APIs.
+```bash
+python tools/paired_bootstrap_metrics.py \
+  --proposed /path/to/cwemap/test_predictions.json \
+  --baseline /path/to/baseline/test_predictions.json \
+  --out /path/to/paired_bootstrap.json \
+  --rounds 1000 --seed 42 --depth 3
+```
