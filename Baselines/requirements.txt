@@ -1,0 +1,9 @@
+numpy
+scikit-learn
+openai
+torch
+transformers
+accelerate
+sentence-transformers
+peft
+bitsandbytes
