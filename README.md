@@ -4,7 +4,7 @@
 
 ![CWEMap Overview](./CWEMap_Overview.png)
 
-This package provides the implementation and scripts for reproducing CWEMap experiments, including the full pipeline, cross-backbone evaluation, and separate component ablations.
+This package provides the implementation and scripts for reproducing CWEMap experiments, including the full pipeline, cross-backbone evaluation, and component ablations.
 
 ## 1. Framework Overview
 
